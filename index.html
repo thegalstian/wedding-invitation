@@ -37,6 +37,12 @@
   --sans:"Noto Sans Armenian", system-ui, sans-serif;
   --latin:"Cormorant Garamond", Georgia, serif;
 }
+/* Cormorant defaults to old-style figures ("ı6", "2o26"); force even, lining numerals
+   so dates and the countdown stay unambiguous at a glance. */
+.hero-date,.cd-num,.tl-time,.card .time,.f-sub{
+  font-variant-numeric:lining-nums tabular-nums;
+  font-feature-settings:"lnum" 1,"tnum" 1;
+}
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth;overflow-x:clip}
 body{
@@ -165,7 +171,7 @@ h2{
 }
 .cd-num{
   font-family:var(--latin);font-size:clamp(2rem,8vw,3.4rem);line-height:1;
-  color:var(--sage-deep);font-variant-numeric:tabular-nums;
+  color:var(--sage-deep);
 }
 .cd-label{
   margin-top:.7rem;font-size:.66rem;letter-spacing:.22em;text-transform:uppercase;color:var(--ink-soft);
