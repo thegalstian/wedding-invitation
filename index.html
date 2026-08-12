@@ -76,8 +76,8 @@ h2{
   font-size:clamp(1.6rem,4.4vw,2.35rem);
   text-align:center;
   letter-spacing:.01em;
-  margin-top:.9rem;
 }
+.eyebrow + h2{margin-top:.9rem}
 .sprig{width:120px;margin:1.5rem auto 0;opacity:.85}
 .reveal{opacity:0;transform:translateY(22px);transition:opacity 1.1s cubic-bezier(.2,.7,.3,1),transform 1.1s cubic-bezier(.2,.7,.3,1)}
 .reveal.in{opacity:1;transform:none}
@@ -103,10 +103,6 @@ h2{
     radial-gradient(120% 80% at 50% 0%, #FFFDFB 0%, var(--cream) 45%, var(--cream-2) 100%);
 }
 .hero-inner{position:relative;z-index:2}
-.hero .kicker{
-  font-size:.74rem;letter-spacing:.42em;text-transform:uppercase;
-  color:var(--sage-deep);margin-bottom:2.2rem;
-}
 .names{
   font-family:var(--serif);
   font-weight:300;
@@ -251,6 +247,10 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .submit[disabled]{opacity:.55;cursor:progress}
 .field.invalid input,.field.invalid select{border-bottom-color:#C08A86}
 .rsvp .narrow{position:relative}
+#guest-names{display:grid;gap:1.5rem}
+#guest-names:not(:empty){padding-left:1rem;border-left:1px solid var(--blush)}
+#guest-names .field{animation:slidein .45s cubic-bezier(.2,.7,.3,1) both}
+@keyframes slidein{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
 
 /* ---------- FOOTER ---------- */
 footer{
@@ -351,7 +351,6 @@ footer .wash.f2{bottom:-6rem;right:-5rem;width:min(52vw,20rem);height:min(52vw,2
   </div>
 
   <div class="hero-inner reveal">
-    <p class="kicker">Հրավիրում ենք</p>
     <h1 class="names">
       Աղաս
       <span class="amp">&amp;</span>
@@ -408,8 +407,7 @@ footer .wash.f2{bottom:-6rem;right:-5rem;width:min(52vw,20rem);height:min(52vw,2
 <!-- ══════════ TIMELINE ══════════ -->
 <section class="timeline">
   <div class="narrow reveal">
-    <p class="eyebrow">Օրվա ընթացքը</p>
-    <h2>Սեպտեմբերի 12</h2>
+    <h2>Օրվա ընթացքը</h2>
     <svg class="sprig" viewBox="0 0 200 30" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <g stroke="#8FA189" stroke-width="1" fill="none" stroke-linecap="round">
         <path d="M10 15 H 78"/><path d="M122 15 H 190"/>
@@ -443,7 +441,6 @@ footer .wash.f2{bottom:-6rem;right:-5rem;width:min(52vw,20rem);height:min(52vw,2
 <!-- ══════════ VENUES ══════════ -->
 <section class="venues">
   <div class="wrap reveal">
-    <p class="eyebrow">Ինչպես գտնել մեզ</p>
     <h2>Վայրերը</h2>
 
     <div class="cards">
@@ -487,8 +484,7 @@ footer .wash.f2{bottom:-6rem;right:-5rem;width:min(52vw,20rem);height:min(52vw,2
 <!-- ══════════ RSVP ══════════ -->
 <section class="rsvp">
   <div class="narrow reveal">
-    <p class="eyebrow">Ձեր պատասխանը</p>
-    <h2>Հաստատել ներկայությունը</h2>
+    <h2>Ձեր պատասխանը</h2>
     <p class="note">Խնդրում ենք պատասխանել մինչև <strong>օգոստոսի 25-ը</strong>։</p>
 
     <form id="rsvp-form" novalidate>
@@ -517,6 +513,8 @@ footer .wash.f2{bottom:-6rem;right:-5rem;width:min(52vw,20rem);height:min(52vw,2
         </select>
       </div>
 
+      <div id="guest-names"></div>
+
       <div class="field">
         <label for="msg">Մաղթանք կամ նշում (ըստ ցանկության)</label>
         <textarea id="msg" name="message" rows="3" maxlength="600"></textarea>
@@ -525,7 +523,7 @@ footer .wash.f2{bottom:-6rem;right:-5rem;width:min(52vw,20rem);height:min(52vw,2
       <!-- honeypot -->
       <input type="text" name="_gotcha" tabindex="-1" autocomplete="off" aria-hidden="true" class="hp">
 
-      <button class="submit" type="submit" id="rsvp-submit">Ուղարկել</button>
+      <button class="submit" type="submit" id="rsvp-submit">Հաստատել</button>
       <p class="form-msg" id="form-msg" role="status" aria-live="polite"></p>
     </form>
   </div>
@@ -606,58 +604,119 @@ footer .wash.f2{bottom:-6rem;right:-5rem;width:min(52vw,20rem);height:min(52vw,2
 
 /* ---- rsvp ---- */
 (function(){
-  /* Formspree form id — https://formspree.io  ->  form endpoint  ->  the part after /f/ */
-  var FORMSPREE_ID = "mljrnnqk";
+  /* ------------------------------------------------------------------
+     Where RSVPs go.
+       type "sheet"     -> Google Apps Script web app, appends a row to a Sheet
+       type "formspree" -> Formspree, one email per response (50/month, free tier)
+     Switch by changing `type`; both endpoints stay configured.
+  ------------------------------------------------------------------ */
+  var ENDPOINT = {
+    type:      "formspree",
+    formspree: "mljrnnqk",
+    sheet:     ""
+  };
 
   var form   = document.getElementById('rsvp-form'),
       btn    = document.getElementById('rsvp-submit'),
       msg    = document.getElementById('form-msg'),
+      nameEl = document.getElementById('name'),
       attend = document.getElementById('attend'),
-      gField = document.getElementById('guests-field');
+      guests = document.getElementById('guests'),
+      gField = document.getElementById('guests-field'),
+      gNames = document.getElementById('guest-names');
 
-  /* hide guest count when not attending */
-  attend.addEventListener('change', function(){
-    gField.style.display = (attend.value && attend.value.indexOf('Ցավոք') === 0) ? 'none' : '';
-  });
+  function coming(){ return attend.value && attend.value.indexOf('Ցավոք') !== 0; }
 
-  function say(text, kind){
-    msg.textContent = text;
-    msg.className = 'form-msg show ' + kind;
+  /* extra name fields: one per additional guest (count − the person filling in) */
+  function renderGuestNames(){
+    var n = coming() ? (parseInt(guests.value, 10) || 1) : 1;
+    if (guests.value === '5+') n = 5;
+    var want = Math.max(0, n - 1);
+    var have = gNames.children.length;
+
+    for (var i = have; i < want; i++){
+      var id = 'guest' + (i + 2);
+      var wrap = document.createElement('div');
+      wrap.className = 'field';
+      wrap.innerHTML =
+        '<label for="' + id + '">' + (i + 2) + '-րդ հյուրի անունը</label>' +
+        '<input id="' + id + '" name="' + id + '" type="text" maxlength="80">';
+      gNames.appendChild(wrap);
+    }
+    while (gNames.children.length > want) gNames.removeChild(gNames.lastChild);
   }
-  function mark(el, bad){
-    el.closest('.field').classList.toggle('invalid', bad);
+
+  attend.addEventListener('change', function(){
+    gField.style.display = coming() ? '' : 'none';
+    renderGuestNames();
+  });
+  guests.addEventListener('change', renderGuestNames);
+
+  function say(text, kind){ msg.textContent = text; msg.className = 'form-msg show ' + kind; }
+  function mark(el, bad){ el.closest('.field').classList.toggle('invalid', bad); }
+
+  function payload(){
+    var d = {};
+    d['Անուն'] = nameEl.value.trim();
+    d['Պատասխան'] = attend.value;
+    d['Հյուրերի քանակ'] = coming() ? guests.value : '—';
+    var others = [];
+    Array.prototype.forEach.call(gNames.querySelectorAll('input'), function(inp){
+      if (inp.value.trim()) others.push(inp.value.trim());
+    });
+    d['Այլ հյուրեր'] = others.join(', ');
+    d['Մաղթանք'] = document.getElementById('msg').value.trim();
+    return d;
+  }
+
+  function done(){
+    Array.prototype.forEach.call(form.querySelectorAll('.field, .submit, #guest-names'), function(el){
+      el.style.display = 'none';
+    });
+    say('Շնորհակալությո՛ւն։ Ձեր պատասխանը ստացվել է ♥', 'ok');
+  }
+  function failed(){
+    btn.disabled = false;
+    say('Չհաջողվեց ուղարկել։ Խնդրում ենք փորձել կրկին կամ գրել մեզ ուղղակի։', 'err');
   }
 
   form.addEventListener('submit', function(e){
     e.preventDefault();
 
-    var nameEl = document.getElementById('name');
     var badName = !nameEl.value.trim(), badAttend = !attend.value;
     mark(nameEl, badName); mark(attend, badAttend);
     if (badName || badAttend){
       say('Խնդրում ենք լրացնել անունը և ընտրել պատասխանը։', 'err');
       return;
     }
+    if (form.querySelector('input[name=_gotcha]').value) return;  /* bot */
 
-    var data = new FormData(form);
-    if (attend.value.indexOf('Ցավոք') === 0) data.set('guests', '—');
-    data.set('_subject', 'RSVP — ' + nameEl.value.trim());
+    var d = payload(), body = new FormData();
+    Object.keys(d).forEach(function(k){ body.append(k, d[k]); });
 
     btn.disabled = true;
     say('Ուղարկվում է…', 'ok');
 
-    fetch('https://formspree.io/f/' + FORMSPREE_ID, {
-      method: 'POST', body: data, headers: { 'Accept': 'application/json' }
-    })
-    .then(function(r){ return r.ok ? r.json() : r.json().then(function(j){ throw j; }); })
-    .then(function(){
-      form.querySelectorAll('.field, .submit').forEach(function(el){ el.style.display = 'none'; });
-      say('Շնորհակալությո՛ւն։ Ձեր պատասխանը ստացվել է ♥', 'ok');
-    })
-    .catch(function(){
-      btn.disabled = false;
-      say('Չհաջողվեց ուղարկել։ Խնդրում ենք փորձել կրկին կամ գրել մեզ ուղղակի։', 'err');
-    });
+    if (ENDPOINT.type === 'sheet' && ENDPOINT.sheet){
+      /* Apps Script: FormData keeps it a simple request, so no CORS preflight */
+      fetch(ENDPOINT.sheet, { method: 'POST', body: body })
+        .then(function(r){ return r.ok ? r.text() : Promise.reject(); })
+        .then(done)
+        .catch(function(){
+          /* some Apps Script deployments answer without CORS headers — the POST
+             still lands, we just can't read the reply, so retry opaquely */
+          fetch(ENDPOINT.sheet, { method: 'POST', mode: 'no-cors', body: body })
+            .then(done).catch(failed);
+        });
+    } else {
+      body.append('_subject', 'RSVP — ' + d['Անուն']);
+      fetch('https://formspree.io/f/' + ENDPOINT.formspree, {
+        method: 'POST', body: body, headers: { 'Accept': 'application/json' }
+      })
+        .then(function(r){ return r.ok ? r.json() : Promise.reject(); })
+        .then(done)
+        .catch(failed);
+    }
   });
 })();
 </script>
